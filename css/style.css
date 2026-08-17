@@ -213,7 +213,8 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   white-space: pre-line;
 }
 
-.explanation strong { display: block; margin-bottom: 0.3rem; }
+.explanation strong,
+.model-answer strong { display: block; margin-bottom: 0.3rem; }
 
 /* ---- Results ---- */
 
