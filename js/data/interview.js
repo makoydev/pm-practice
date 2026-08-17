@@ -44,7 +44,7 @@ var INTERVIEW_QUESTIONS = [
     id: "competing-priorities",
     category: "Behavioral",
     question: "Describe a time you had to manage multiple competing priorities or projects at once.",
-    modelAnswer: "They're probing for a repeatable prioritization system, not heroics about working weekends.\n\nStructure: the collision (two urgent things, one team) → your framework: impact/cost-of-delay assessment, who owns each priority, what's truly deadline-bound vs merely loud → the key move: making the trade-off VISIBLE to the owners and getting the call made at the right level rather than silently absorbing both → the outcome and what the losing priority got (a date, not a shrug).\n\nStrong closer: 'The lesson I've internalized: overcommitting quietly is the worst option — saying "yes to both" with one team is really saying no to one of them without telling them.'"
+    modelAnswer: "They're probing for a repeatable prioritization system, not heroics about working weekends.\n\nStructure: the collision (two urgent things, one team) → your framework: impact/cost-of-delay assessment, who owns each priority, what's truly deadline-bound vs merely loud → the key move: making the trade-off VISIBLE to the owners and getting the call made at the right level rather than silently absorbing both → the outcome and what the losing priority got (a date, not a shrug).\n\nStrong closer: 'The lesson I've internalized: overcommitting quietly is the worst option — saying \"yes to both\" with one team is really saying no to one of them without telling them.'"
   },
   {
     id: "bad-news",
