@@ -1,0 +1,337 @@
+/* PM Practice — app engine.
+ * Data files define globals: MCQ_FOUNDATION, MCQ_PRACTITIONER, MCQ_EXPERT,
+ * SCENARIOS, INTERVIEW_QUESTIONS.
+ */
+
+(function () {
+  "use strict";
+
+  var app = document.getElementById("app");
+
+  var STORE_KEY = "pmpractice.v1";
+
+  function loadStore() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY)) || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveStore(store) {
+    localStorage.setItem(STORE_KEY, JSON.stringify(store));
+  }
+
+  var store = loadStore();
+  store.scores = store.scores || {};
+  store.ratings = store.ratings || {};
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = a[i];
+      a[i] = a[j];
+      a[j] = tmp;
+    }
+    return a;
+  }
+
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    attrs = attrs || {};
+    Object.keys(attrs).forEach(function (k) {
+      if (k === "class") node.className = attrs[k];
+      else if (k === "text") node.textContent = attrs[k];
+      else if (k === "html") node.innerHTML = attrs[k];
+      else if (k.indexOf("on") === 0) node.addEventListener(k.slice(2), attrs[k]);
+      else node.setAttribute(k, attrs[k]);
+    });
+    (children || []).forEach(function (c) { node.appendChild(c); });
+    return node;
+  }
+
+  function render(nodes) {
+    app.innerHTML = "";
+    nodes.forEach(function (n) { app.appendChild(n); });
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- Quiz sets ---------------- */
+
+  var QUIZ_SETS = {
+    foundation: {
+      label: "Foundation MCQ",
+      desc: "Core PM vocabulary and concepts: scope, schedule, risk, stakeholders. Start here to fill knowledge gaps fast.",
+      questions: function () { return MCQ_FOUNDATION; }
+    },
+    practitioner: {
+      label: "Practitioner MCQ",
+      desc: "Day-to-day judgment calls: change requests, escalations, vendor issues, competing priorities.",
+      questions: function () { return MCQ_PRACTITIONER; }
+    },
+    expert: {
+      label: "Expert MCQ",
+      desc: "Messy, ambiguous situations with several defensible answers. Learn to pick the one a seasoned PM picks.",
+      questions: function () { return MCQ_EXPERT; }
+    },
+    scenarios: {
+      label: "Scenario Mode",
+      desc: "Situational judgment: a realistic situation, four plausible actions — choose what a PM does FIRST. This is where engineers and PMs think differently.",
+      questions: function () { return SCENARIOS; }
+    }
+  };
+
+  /* ---------------- Home ---------------- */
+
+  function bestScoreLine(key) {
+    var s = store.scores[key];
+    if (!s) return "Not attempted yet";
+    return "Best: " + s.best + "/" + s.total + " · Attempts: " + s.attempts;
+  }
+
+  function interviewStatsLine() {
+    var qs = INTERVIEW_QUESTIONS;
+    var rated = 0, confident = 0;
+    qs.forEach(function (q) {
+      var r = store.ratings[q.id];
+      if (r) rated++;
+      if (r === "confident") confident++;
+    });
+    return rated + "/" + qs.length + " reviewed · " + confident + " marked confident";
+  }
+
+  function showHome() {
+    var nodes = [];
+
+    Object.keys(QUIZ_SETS).forEach(function (key) {
+      var set = QUIZ_SETS[key];
+      nodes.push(el("div", { class: "card menu-card", onclick: function () { startQuiz(key); } }, [
+        el("h2", { text: set.label }),
+        el("p", { text: set.desc }),
+        el("div", { class: "menu-stats", text: bestScoreLine(key) })
+      ]));
+    });
+
+    nodes.push(el("div", { class: "card menu-card", onclick: function () { startInterview(0); } }, [
+      el("h2", { text: "Interview Prep" }),
+      el("p", { text: "Behavioral and situational interview questions. Answer out loud, reveal a model answer with STAR framing, then rate yourself. Includes Singapore-market notes." }),
+      el("div", { class: "menu-stats", text: interviewStatsLine() })
+    ]));
+
+    render(nodes);
+  }
+
+  /* ---------------- MCQ / Scenario quiz ---------------- */
+
+  function startQuiz(key) {
+    var set = QUIZ_SETS[key];
+    var state = {
+      key: key,
+      label: set.label,
+      questions: shuffle(set.questions()),
+      index: 0,
+      correct: 0
+    };
+    showQuestion(state);
+  }
+
+  function showQuestion(state) {
+    var q = state.questions[state.index];
+    var answered = false;
+
+    var meta = el("div", { class: "quiz-meta" }, [
+      el("span", { text: state.label }),
+      el("span", { text: "Question " + (state.index + 1) + " of " + state.questions.length + " · Score " + state.correct })
+    ]);
+
+    var track = el("div", { class: "progress-track" }, [
+      el("div", { class: "progress-fill", style: "width:" + (state.index / state.questions.length * 100) + "%" })
+    ]);
+
+    var card = el("div", { class: "card" });
+    if (q.topic) card.appendChild(el("span", { class: "tag", text: q.topic }));
+    card.appendChild(el("div", { class: "question-text", text: q.question }));
+
+    var list = el("ul", { class: "options" });
+    var optionBtns = [];
+
+    var nextBtn = el("button", {
+      class: "primary",
+      text: state.index + 1 < state.questions.length ? "Next question" : "See results",
+      onclick: function () {
+        state.index++;
+        if (state.index < state.questions.length) showQuestion(state);
+        else showResults(state);
+      }
+    });
+    nextBtn.style.display = "none";
+
+    var explanationBox = el("div", { class: "explanation" });
+    explanationBox.style.display = "none";
+
+    q.options.forEach(function (opt, i) {
+      var btn = el("button", {
+        class: "option-btn",
+        text: String.fromCharCode(65 + i) + ". " + opt,
+        onclick: function () {
+          if (answered) return;
+          answered = true;
+          if (i === q.answer) state.correct++;
+          optionBtns.forEach(function (b, j) {
+            if (j === q.answer) b.classList.add("correct");
+            else if (j === i) b.classList.add("wrong");
+            else b.classList.add("dimmed");
+          });
+          explanationBox.innerHTML = "";
+          explanationBox.appendChild(el("strong", { text: i === q.answer ? "Correct — here's the PM thinking:" : "Not quite — here's the PM thinking:" }));
+          explanationBox.appendChild(document.createTextNode(q.explanation));
+          explanationBox.style.display = "block";
+          nextBtn.style.display = "inline-block";
+          meta.lastChild.textContent = "Question " + (state.index + 1) + " of " + state.questions.length + " · Score " + state.correct;
+        }
+      });
+      optionBtns.push(btn);
+      list.appendChild(el("li", {}, [btn]));
+    });
+
+    card.appendChild(list);
+    card.appendChild(explanationBox);
+    card.appendChild(el("div", { class: "btn-row" }, [nextBtn]));
+
+    var back = el("button", { class: "back-link", text: "← Back to menu", onclick: showHome });
+
+    render([back, meta, track, card]);
+  }
+
+  function showResults(state) {
+    var total = state.questions.length;
+    var pct = Math.round(state.correct / total * 100);
+
+    var prev = store.scores[state.key];
+    store.scores[state.key] = {
+      best: prev ? Math.max(prev.best, state.correct) : state.correct,
+      total: total,
+      attempts: (prev ? prev.attempts : 0) + 1
+    };
+    saveStore(store);
+
+    var msg;
+    if (pct >= 90) msg = "Excellent — you're thinking like a seasoned PM. Try the next difficulty.";
+    else if (pct >= 70) msg = "Solid. Reread the explanations for the ones you missed — the reasoning matters more than the score.";
+    else if (pct >= 50) msg = "Good start. The gaps are normal coming from engineering; the explanations are the actual lesson.";
+    else msg = "Plenty of room to grow — retake this set and focus on WHY each answer is what a PM would choose.";
+
+    var card = el("div", { class: "card" }, [
+      el("h2", { text: state.label + " — Results", style: "text-align:center" }),
+      el("div", { class: "score-big", text: state.correct + " / " + total + "  (" + pct + "%)" }),
+      el("p", { class: "score-msg", text: msg }),
+      el("div", { class: "btn-row", style: "justify-content:center" }, [
+        el("button", { class: "primary", text: "Retake", onclick: function () { startQuiz(state.key); } }),
+        el("button", { text: "Back to menu", onclick: showHome })
+      ])
+    ]);
+
+    render([card]);
+  }
+
+  /* ---------------- Interview prep ---------------- */
+
+  function startInterview(index) {
+    var qs = INTERVIEW_QUESTIONS;
+    var q = qs[index];
+    var revealed = false;
+
+    var meta = el("div", { class: "quiz-meta" }, [
+      el("span", { text: "Interview Prep" }),
+      el("span", { text: (index + 1) + " of " + qs.length })
+    ]);
+
+    var track = el("div", { class: "progress-track" }, [
+      el("div", { class: "progress-fill", style: "width:" + (index / qs.length * 100) + "%" })
+    ]);
+
+    var card = el("div", { class: "card" });
+    card.appendChild(el("span", { class: "tag", text: q.category }));
+    card.appendChild(el("div", { class: "question-text", text: q.question }));
+    card.appendChild(el("p", { class: "hint", text: "Answer this out loud (or write it down) before revealing. Interviewers hear structure, not just content." }));
+
+    var answerBox = el("div", { class: "model-answer" });
+    answerBox.style.display = "none";
+
+    var sgBox = null;
+    if (q.sgNote) {
+      sgBox = el("div", { class: "sg-note" });
+      sgBox.style.display = "none";
+    }
+
+    var ratingRow = el("div", { class: "rating-row" });
+    ratingRow.style.display = "none";
+
+    var ratings = [
+      { key: "needs-work", label: "Needs work" },
+      { key: "okay", label: "Okay" },
+      { key: "confident", label: "Confident" }
+    ];
+
+    ratings.forEach(function (r) {
+      var btn = el("button", {
+        text: r.label,
+        onclick: function () {
+          store.ratings[q.id] = r.key;
+          saveStore(store);
+          Array.prototype.forEach.call(ratingRow.children, function (b) { b.classList.remove("selected"); });
+          btn.classList.add("selected");
+        }
+      });
+      if (store.ratings[q.id] === r.key) btn.classList.add("selected");
+      ratingRow.appendChild(btn);
+    });
+
+    var revealBtn = el("button", {
+      class: "primary",
+      text: "Reveal model answer",
+      onclick: function () {
+        if (revealed) return;
+        revealed = true;
+        answerBox.innerHTML = "";
+        answerBox.appendChild(el("strong", { text: "Model answer approach:" }));
+        answerBox.appendChild(document.createTextNode(q.modelAnswer));
+        answerBox.style.display = "block";
+        if (sgBox) {
+          sgBox.innerHTML = "";
+          sgBox.appendChild(el("strong", { text: "Singapore note: " }));
+          sgBox.appendChild(document.createTextNode(q.sgNote));
+          sgBox.style.display = "block";
+        }
+        ratingRow.style.display = "flex";
+        revealBtn.style.display = "none";
+      }
+    });
+
+    var nav = el("div", { class: "btn-row" });
+    if (index > 0) {
+      nav.appendChild(el("button", { text: "← Previous", onclick: function () { startInterview(index - 1); } }));
+    }
+    if (index + 1 < qs.length) {
+      nav.appendChild(el("button", { text: "Next →", onclick: function () { startInterview(index + 1); } }));
+    } else {
+      nav.appendChild(el("button", { text: "Finish", onclick: showHome }));
+    }
+
+    card.appendChild(el("div", { class: "btn-row" }, [revealBtn]));
+    card.appendChild(answerBox);
+    if (sgBox) card.appendChild(sgBox);
+    card.appendChild(ratingRow);
+    card.appendChild(nav);
+
+    var back = el("button", { class: "back-link", text: "← Back to menu", onclick: showHome });
+
+    render([back, meta, track, card]);
+  }
+
+  /* ---------------- Boot ---------------- */
+
+  document.getElementById("home-link").addEventListener("click", showHome);
+  showHome();
+})();
