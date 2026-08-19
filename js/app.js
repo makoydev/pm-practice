@@ -134,6 +134,64 @@
     });
   }
 
+  /* Per-topic accuracy across all recorded answers, weakest first. */
+  function topicRows() {
+    var byTopic = {};
+    Object.keys(store.results).forEach(function (k) {
+      var r = store.results[k];
+      var t = byTopic[r.topic] || { topic: r.topic, attempts: 0, misses: 0 };
+      t.attempts += r.attempts;
+      t.misses += r.misses;
+      byTopic[r.topic] = t;
+    });
+    return Object.keys(byTopic).map(function (k) { return byTopic[k]; })
+      .sort(function (a, b) {
+        return (a.attempts - a.misses) / a.attempts - (b.attempts - b.misses) / b.attempts;
+      });
+  }
+
+  function showStats() {
+    var back = el("button", { class: "back-link", text: "← Back to menu", onclick: showHome });
+    var rows = topicRows();
+
+    if (!rows.length) {
+      render([back, el("div", { class: "card" }, [
+        el("h2", { text: "Your Stats" }),
+        el("p", { class: "hint", text: "No answers recorded yet. Take any quiz and your per-topic accuracy will show up here." })
+      ])]);
+      return;
+    }
+
+    var totalAttempts = 0, totalMisses = 0, mastered = 0, missedEver = 0;
+    Object.keys(store.results).forEach(function (k) {
+      var r = store.results[k];
+      totalAttempts += r.attempts;
+      totalMisses += r.misses;
+      if (r.misses > 0) {
+        missedEver++;
+        if (r.streak >= 2) mastered++;
+      }
+    });
+
+    var card = el("div", { class: "card" });
+    card.appendChild(el("h2", { text: "Your Stats" }));
+    card.appendChild(el("p", { class: "hint", text: totalAttempts + " answers recorded · " + Math.round((totalAttempts - totalMisses) / totalAttempts * 100) + "% correct overall · " + mastered + " of " + missedEver + " missed questions mastered" }));
+
+    rows.forEach(function (t) {
+      var acc = Math.round((t.attempts - t.misses) / t.attempts * 100);
+      var cls = acc >= 80 ? "stat-good" : acc >= 60 ? "stat-mid" : "stat-bad";
+      card.appendChild(el("div", { class: "stat-row" }, [
+        el("span", { class: "stat-topic", text: t.topic }),
+        el("span", { class: "stat-acc " + cls, text: acc + "%" }),
+        el("span", { class: "stat-n", text: t.attempts + " answer" + (t.attempts === 1 ? "" : "s") })
+      ]));
+    });
+
+    card.appendChild(el("p", { class: "hint", text: "Weakest topics first, counting every answer ever given (review reps included). Low-accuracy topics tell you what to study — the explanations in those questions are the syllabus." }));
+
+    render([back, card]);
+  }
+
   /* ---------------- Home ---------------- */
 
   function bestScoreLine(key) {
@@ -172,6 +230,16 @@
         ? "Everything you've missed, from every mode, until you answer each correctly twice in a row."
         : "Empty for now — miss a question anywhere and it lands here until you've mastered it." }),
       el("div", { class: "menu-stats", text: pool.length + " question" + (pool.length === 1 ? "" : "s") + " waiting" })
+    ]));
+
+    var rows = topicRows();
+    var weakest = rows.length ? rows[0] : null;
+    nodes.push(el("div", { class: "card menu-card", onclick: showStats }, [
+      el("h2", { text: "Your Stats" }),
+      el("p", { text: "Per-topic accuracy across everything you've answered — see where the gaps actually are." }),
+      el("div", { class: "menu-stats", text: weakest
+        ? "Weakest topic: " + weakest.topic + " (" + Math.round((weakest.attempts - weakest.misses) / weakest.attempts * 100) + "%)"
+        : "No answers recorded yet" })
     ]));
 
     nodes.push(el("div", { class: "card menu-card", onclick: function () { startInterview(0); } }, [
