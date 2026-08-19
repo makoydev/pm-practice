@@ -109,6 +109,31 @@
     }
   };
 
+  /* Every question ever missed, across all banks, not yet mastered. */
+  function reviewPool() {
+    var pool = [];
+    Object.keys(QUIZ_SETS).forEach(function (key) {
+      QUIZ_SETS[key].questions().forEach(function (q) {
+        var r = store.results[qKey(q)];
+        if (r && r.misses > 0 && r.streak < 2) pool.push(q);
+      });
+    });
+    return pool;
+  }
+
+  function startReview() {
+    var pool = reviewPool();
+    if (!pool.length) return;
+    showQuestion({
+      key: "review",
+      label: "Review Mistakes",
+      questions: shuffle(pool),
+      index: 0,
+      correct: 0,
+      review: true
+    });
+  }
+
   /* ---------------- Home ---------------- */
 
   function bestScoreLine(key) {
@@ -139,6 +164,15 @@
         el("div", { class: "menu-stats", text: bestScoreLine(key) })
       ]));
     });
+
+    var pool = reviewPool();
+    nodes.push(el("div", { class: "card menu-card", onclick: function () { startReview(); } }, [
+      el("h2", { text: "Review Mistakes" }),
+      el("p", { text: pool.length
+        ? "Everything you've missed, from every mode, until you answer each correctly twice in a row."
+        : "Empty for now — miss a question anywhere and it lands here until you've mastered it." }),
+      el("div", { class: "menu-stats", text: pool.length + " question" + (pool.length === 1 ? "" : "s") + " waiting" })
+    ]));
 
     nodes.push(el("div", { class: "card menu-card", onclick: function () { startInterview(0); } }, [
       el("h2", { text: "Interview Prep" }),
@@ -240,28 +274,40 @@
     var total = state.questions.length;
     var pct = Math.round(state.correct / total * 100);
 
-    var prev = store.scores[state.key];
-    store.scores[state.key] = {
-      best: prev ? Math.max(prev.best, state.correct) : state.correct,
-      total: total,
-      attempts: (prev ? prev.attempts : 0) + 1
-    };
-    saveStore(store);
-
     var msg;
-    if (pct >= 90) msg = "Excellent — you're thinking like a seasoned PM. Try the next difficulty.";
-    else if (pct >= 70) msg = "Solid. Reread the explanations for the ones you missed — the reasoning matters more than the score.";
-    else if (pct >= 50) msg = "Good start. The gaps are normal coming from engineering; the explanations are the actual lesson.";
-    else msg = "Plenty of room to grow — retake this set and focus on WHY each answer is what a PM would choose.";
+    if (state.review) {
+      var remaining = reviewPool().length;
+      msg = remaining
+        ? remaining + " question" + (remaining === 1 ? "" : "s") + " still in review — a question leaves once you answer it correctly twice in a row."
+        : "Review pool cleared — every question you'd missed is now mastered. It refills whenever you miss something new.";
+    } else {
+      var prev = store.scores[state.key];
+      store.scores[state.key] = {
+        best: prev ? Math.max(prev.best, state.correct) : state.correct,
+        total: total,
+        attempts: (prev ? prev.attempts : 0) + 1
+      };
+      saveStore(store);
+
+      if (pct >= 90) msg = "Excellent — you're thinking like a seasoned PM. Try the next difficulty.";
+      else if (pct >= 70) msg = "Solid. Reread the explanations for the ones you missed — the reasoning matters more than the score.";
+      else if (pct >= 50) msg = "Good start. The gaps are normal coming from engineering; the explanations are the actual lesson.";
+      else msg = "Plenty of room to grow — retake this set and focus on WHY each answer is what a PM would choose.";
+    }
+
+    var buttons = [];
+    if (state.review) {
+      if (reviewPool().length) buttons.push(el("button", { class: "primary", text: "Review again", onclick: startReview }));
+    } else {
+      buttons.push(el("button", { class: "primary", text: "Retake", onclick: function () { startQuiz(state.key); } }));
+    }
+    buttons.push(el("button", { text: "Back to menu", onclick: showHome }));
 
     var card = el("div", { class: "card" }, [
       el("h2", { text: state.label + " — Results", style: "text-align:center" }),
       el("div", { class: "score-big", text: state.correct + " / " + total + "  (" + pct + "%)" }),
       el("p", { class: "score-msg", text: msg }),
-      el("div", { class: "btn-row", style: "justify-content:center" }, [
-        el("button", { class: "primary", text: "Retake", onclick: function () { startQuiz(state.key); } }),
-        el("button", { text: "Back to menu", onclick: showHome })
-      ])
+      el("div", { class: "btn-row", style: "justify-content:center" }, buttons)
     ]);
 
     render([card]);
