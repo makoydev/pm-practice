@@ -170,21 +170,25 @@
     var explanationBox = el("div", { class: "explanation" });
     explanationBox.style.display = "none";
 
-    q.options.forEach(function (opt, i) {
+    // Shuffle display order so the correct answer never sits at a memorizable position.
+    var order = shuffle(q.options.map(function (_, i) { return i; }));
+
+    order.forEach(function (origIdx, displayIdx) {
       var btn = el("button", {
         class: "option-btn",
-        text: String.fromCharCode(65 + i) + ". " + opt,
+        text: String.fromCharCode(65 + displayIdx) + ". " + q.options[origIdx],
         onclick: function () {
           if (answered) return;
           answered = true;
-          if (i === q.answer) state.correct++;
+          var correct = origIdx === q.answer;
+          if (correct) state.correct++;
           optionBtns.forEach(function (b, j) {
-            if (j === q.answer) b.classList.add("correct");
-            else if (j === i) b.classList.add("wrong");
+            if (order[j] === q.answer) b.classList.add("correct");
+            else if (j === displayIdx) b.classList.add("wrong");
             else b.classList.add("dimmed");
           });
           explanationBox.innerHTML = "";
-          explanationBox.appendChild(el("strong", { text: i === q.answer ? "Correct — here's the PM thinking:" : "Not quite — here's the PM thinking:" }));
+          explanationBox.appendChild(el("strong", { text: correct ? "Correct — here's the PM thinking:" : "Not quite — here's the PM thinking:" }));
           explanationBox.appendChild(document.createTextNode(q.explanation));
           explanationBox.style.display = "block";
           nextBtn.style.display = "inline-block";
