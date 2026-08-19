@@ -25,6 +25,7 @@
   var store = loadStore();
   store.scores = store.scores || {};
   store.ratings = store.ratings || {};
+  store.results = store.results || {};
 
   function shuffle(arr) {
     var a = arr.slice();
@@ -35,6 +36,32 @@
       a[j] = tmp;
     }
     return a;
+  }
+
+  /* Stable per-question key derived from the question text, so tracking
+   * survives reordering or adding questions to the banks. */
+  function qKey(q) {
+    var h = 0;
+    for (var i = 0; i < q.question.length; i++) {
+      h = (h * 31 + q.question.charCodeAt(i)) | 0;
+    }
+    return "q" + (h >>> 0).toString(36);
+  }
+
+  /* Mastery rule: a question you have ever missed stays "in review" until
+   * answered correctly twice in a row. */
+  function recordResult(q, correct) {
+    var r = store.results[qKey(q)] || { attempts: 0, misses: 0, streak: 0 };
+    r.attempts++;
+    if (correct) {
+      r.streak++;
+    } else {
+      r.misses++;
+      r.streak = 0;
+    }
+    r.topic = q.topic || "General";
+    store.results[qKey(q)] = r;
+    saveStore(store);
   }
 
   function el(tag, attrs, children) {
@@ -182,6 +209,7 @@
           answered = true;
           var correct = origIdx === q.answer;
           if (correct) state.correct++;
+          recordResult(q, correct);
           optionBtns.forEach(function (b, j) {
             if (order[j] === q.answer) b.classList.add("correct");
             else if (j === displayIdx) b.classList.add("wrong");
