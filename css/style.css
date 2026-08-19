@@ -239,6 +239,18 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
   white-space: pre-line;
 }
 
+.cv-note {
+  margin-top: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  font-size: 0.9rem;
+  white-space: pre-line;
+}
+
+.cv-note strong { display: block; margin-bottom: 0.3rem; }
+
 .sg-note {
   margin-top: 0.75rem;
   padding: 0.75rem 1rem;

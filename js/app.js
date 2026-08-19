@@ -259,6 +259,12 @@
     var answerBox = el("div", { class: "model-answer" });
     answerBox.style.display = "none";
 
+    var cvBox = null;
+    if (q.cvHook) {
+      cvBox = el("div", { class: "cv-note" });
+      cvBox.style.display = "none";
+    }
+
     var sgBox = null;
     if (q.sgNote) {
       sgBox = el("div", { class: "sg-note" });
@@ -298,6 +304,12 @@
         answerBox.appendChild(el("strong", { text: "Model answer approach:" }));
         answerBox.appendChild(document.createTextNode(q.modelAnswer));
         answerBox.style.display = "block";
+        if (cvBox) {
+          cvBox.innerHTML = "";
+          cvBox.appendChild(el("strong", { text: "From your background:" }));
+          cvBox.appendChild(document.createTextNode(q.cvHook));
+          cvBox.style.display = "block";
+        }
         if (sgBox) {
           sgBox.innerHTML = "";
           sgBox.appendChild(el("strong", { text: "Singapore note: " }));
@@ -321,6 +333,7 @@
 
     card.appendChild(el("div", { class: "btn-row" }, [revealBtn]));
     card.appendChild(answerBox);
+    if (cvBox) card.appendChild(cvBox);
     if (sgBox) card.appendChild(sgBox);
     card.appendChild(ratingRow);
     card.appendChild(nav);
