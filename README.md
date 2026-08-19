@@ -6,7 +6,9 @@ A self-contained practice app for transitioning from software engineering into f
 
 - **MCQ Practice** — multiple-choice questions across three difficulties (Foundation, Practitioner, Expert), each with an explanation of how a PM thinks about the problem.
 - **Scenario Mode** — situational judgment questions: pick what a real PM would do *first*. This is where engineering instincts and PM instincts differ the most.
-- **Interview Prep** — behavioral and situational interview questions. Think through your answer out loud, reveal a model answer with STAR framing, then self-rate. Includes notes for the Singapore market.
+- **Review Mistakes** — every question you've ever missed, from any mode, resurfaces here until you answer it correctly twice in a row. Answer options are shuffled on every view, so you learn the reasoning, not the letter.
+- **Your Stats** — per-topic accuracy across everything you've answered, weakest topics first.
+- **Interview Prep** — behavioral and situational interview questions personalized around my CV. Think through your answer out loud, reveal a model answer with STAR framing plus a "from your background" hint on which real experience to use, then self-rate. Includes notes for the Singapore market.
 
 ## Running
 
